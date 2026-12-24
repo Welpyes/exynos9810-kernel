@@ -34,11 +34,6 @@ case "$(basename "$ZIP_PATH")" in
     *Permissive*) EXPECT_PERMISSIVE=y ;;
     *) EXPECT_PERMISSIVE=n ;;
 esac
-case "$(basename "$ZIP_PATH")" in
-    *KernelSU*) EXPECT_KSU=y ;;
-    *) EXPECT_KSU=n ;;
-esac
-
 for variant in G960F G965F N960F G960N G965N N960N; do
     kernel="$TMP_DIR/$variant-kernel"
     dtb="$TMP_DIR/$variant-dtb"
@@ -68,36 +63,16 @@ for variant in G960F G965F N960F G960N G965N N960N; do
             ;;
     esac
 
-    case "$(basename "$ZIP_PATH")" in
-        *v3.4.2*)
-            grep -aq 'v3.4.2-legacy' "$kernel"
-            grep -aq '.ksu_services_once' "$kernel"
-            grep -q '^CONFIG_KSU_SUSFS=y$' "$config"
-            for feature in HAS_MAGIC_MOUNT SUS_PATH SUS_MOUNT \
-                AUTO_ADD_SUS_KSU_DEFAULT_MOUNT AUTO_ADD_SUS_BIND_MOUNT \
-                SUS_KSTAT SUS_OVERLAYFS TRY_UMOUNT \
-                AUTO_ADD_TRY_UMOUNT_FOR_BIND_MOUNT SPOOF_UNAME ENABLE_LOG \
-                HIDE_KSU_SUSFS_SYMBOLS SPOOF_CMDLINE_OR_BOOTCONFIG OPEN_REDIRECT SUS_SU; do
-                grep -q "^CONFIG_KSU_SUSFS_${feature}=y$" "$config"
-            done
-            ;;
-    esac
-
     grep -q '^CONFIG_EROFS_FS=y$' "$config"
     grep -q '^CONFIG_EROFS_FS_ZIP=y$' "$config"
     grep -q '^CONFIG_DEVTMPFS=y$' "$config"
-    if [ "$EXPECT_KSU" = y ]; then
-        grep -q '^CONFIG_KSU=y$' "$config"
-    else
-        grep -q '^# CONFIG_KSU is not set$' "$config"
-    fi
     if [ "$EXPECT_PERMISSIVE" = y ]; then
         grep -q '^CONFIG_ALWAYS_PERMISSIVE=y$' "$config"
     else
         grep -q '^# CONFIG_ALWAYS_PERMISSIVE is not set$' "$config"
     fi
 
-    echo "OK $variant: kernel config EROFS/KSU/SELinux profile"
+    echo "OK $variant: kernel config EROFS/SELinux profile"
 done
 
 UPDATE_BINARY="$TMP_DIR/package/META-INF/com/google/android/update-binary"

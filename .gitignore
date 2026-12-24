@@ -154,7 +154,4 @@ arch/arm64/boot/dts/exynos/*reverse.dts
 # Toolchain
 toolchain/*
 
-# kernelsu
-drivers/kernelsu/*
-
 

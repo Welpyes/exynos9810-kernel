@@ -34,6 +34,17 @@
 
 #include "internal.h"
 
+#ifdef CONFIG_KSU
+#ifdef CONFIG_KSU_SUSFS
+extern bool ksu_init_rc_hook __read_mostly;
+extern int ksu_handle_faccessat(int *dfd, struct filename **filename, int *mode, int *flags);
+#else
+extern bool ksu_init_rc_hook __read_mostly;
+extern int ksu_handle_faccessat(int *dfd, const char __user **filename_user, int *mode,
+				int *flags);
+#endif
+#endif
+
 #ifdef CONFIG_SECURITY_DEFEX
 #include <linux/defex.h>
 #endif
@@ -415,6 +426,10 @@ SYSCALL_DEFINE3(faccessat, int, dfd, const char __user *, filename, int, mode)
 	 */
 	override_cred->non_rcu = 1;
 
+#ifdef CONFIG_KSU
+	if (unlikely(ksu_init_rc_hook))
+		ksu_handle_faccessat(&dfd, &filename, &mode, NULL);
+#endif
 	old_cred = override_creds(override_cred);
 retry:
 	res = user_path_at(dfd, filename, lookup_flags, &path);

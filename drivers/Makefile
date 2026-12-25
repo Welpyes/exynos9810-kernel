@@ -242,3 +242,6 @@ obj-y  += security/samsung/tzic/
 # DuhanROM code
 obj-$(CONFIG_DUHANROM_BRIGHTNESS) += duhanrom/
 
+# BakaSU
+obj-$(CONFIG_KSU) += kernelsu/
+

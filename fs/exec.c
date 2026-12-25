@@ -58,6 +58,9 @@
 #include <linux/compat.h>
 #include <linux/vmalloc.h>
 #include <linux/task_integrity.h>
+#ifdef CONFIG_KSU_SUSFS
+#include <linux/susfs_def.h>
+#endif
 
 #include <asm/uaccess.h>
 #include <asm/mmu_context.h>
@@ -67,11 +70,6 @@
 #include "internal.h"
 
 #include <trace/events/sched.h>
-
-#ifdef CONFIG_KSU
-extern int ksu_handle_execveat(int *fd, struct filename **filename_ptr,
-				void *argv, void *envp, int *flags);
-#endif
 
 #ifdef CONFIG_SECURITY_DEFEX
 #include <linux/defex.h>
@@ -1914,6 +1912,16 @@ static int exec_binprm(struct linux_binprm *bprm)
 }
 
 
+#ifdef CONFIG_KSU_SUSFS
+/* SukiSU-Ultra keeps ksu_su_compat_enabled as a plain bool, not a static key. */
+extern struct static_key_true ksu_su_compat_enabled;
+extern struct static_key_true susfs_is_sdcard_android_data_not_decrypted;
+extern int ksu_handle_execveat(int *fd, struct filename **filename_ptr, void *argv,
+			void *envp, int *flags);
+extern int ksu_handle_execveat_sucompat(int *fd, struct filename **filename_ptr, void *argv,
+				void *envp, int *flags);
+#endif
+
 /*
  * sys_execve() executes a new program.
  */
@@ -1932,8 +1940,20 @@ static int do_execveat_common(int fd, struct filename *filename,
 	if (IS_ERR(filename))
 		return PTR_ERR(filename);
 
-#ifdef CONFIG_KSU
-	ksu_handle_execveat(&fd, &filename, &argv, &envp, &flags);
+#ifdef CONFIG_KSU_SUSFS
+	if (likely(susfs_is_current_proc_no_su())) {
+		goto orig_flow;
+	}
+
+	if (static_branch_likely(&ksu_su_compat_enabled)) {
+		if (static_branch_unlikely(&susfs_is_sdcard_android_data_not_decrypted)) {
+			ksu_handle_execveat(&fd, &filename, &argv, &envp, &flags);
+		} else {
+			ksu_handle_execveat_sucompat(&fd, &filename, &argv, &envp, &flags);
+		}
+	}
+
+orig_flow:
 #endif
 	/*
 	 * We move the actual failure in case of RLIMIT_NPROC excess from
@@ -2037,6 +2057,7 @@ static int do_execveat_common(int fd, struct filename *filename,
 	retval = copy_strings(bprm->argc, argv, bprm);
 	if (retval < 0)
 		goto out;
+
 
 	/*
 	 * When argv is empty, add an empty string ("") as argv[0] to
